@@ -65,6 +65,8 @@
           <InfoRow v-if="leadData?.address" icon="location_on" :text="leadData.address" />
           <InfoRow v-if="leadData?.estimatedPax" icon="group" :text="`Est. ${leadData.estimatedPax} pax`" />
           <InfoRow v-if="leadData?.interestedPackage" icon="local_activity" :text="leadData.interestedPackage" />
+          <InfoRow v-if="leadData?.dpPaid" icon="account_balance_wallet"
+                   :text="leadData.dpAmount ? `DP: Rp ${Number(leadData.dpAmount).toLocaleString('id-ID')}` : 'DP: Diterima'" />
           <InfoRow v-if="plannedDateRange" icon="event" :text="plannedDateRange" />
         </div>
 

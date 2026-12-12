@@ -160,6 +160,33 @@
           </div>
         </div>
 
+        <!-- DP Status & Nominal -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant mb-1 block">DP</label>
+            <div class="flex gap-1 bg-surface-container rounded-lg p-1">
+              <button type="button" @click="form.dpPaid = false"
+                      class="flex-1 px-2 py-2 rounded-md text-xs font-bold transition-all"
+                      :class="!form.dpPaid ? 'bg-surface-container-high text-on-surface shadow' : 'text-on-surface-variant'">
+                Belum DP
+              </button>
+              <button type="button" @click="form.dpPaid = true"
+                      class="flex-1 px-2 py-2 rounded-md text-xs font-bold transition-all"
+                      :class="form.dpPaid ? 'bg-primary text-on-primary shadow' : 'text-on-surface-variant'">
+                Sudah DP
+              </button>
+            </div>
+          </div>
+          <div>
+            <label class="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant mb-1 block">Nominal DP</label>
+            <div class="relative">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-xs font-bold pointer-events-none">Rp</span>
+              <input v-model="form.dpAmount" type="number" min="0" placeholder="0" :disabled="!form.dpPaid"
+                     class="w-full pl-9 pr-3 py-2.5 bg-surface-container-low rounded-lg border-0 text-sm focus:ring-2 focus:ring-primary/30 disabled:opacity-40 disabled:cursor-not-allowed" />
+            </div>
+          </div>
+        </div>
+
         <!-- Planned Check-in / Check-out -->
         <div class="grid grid-cols-2 gap-3">
           <div>

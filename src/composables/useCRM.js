@@ -1,9 +1,51 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import * as XLSX from 'xlsx'
 import { leadService } from '../services/leadService'
+
+const STATUS_LABELS = {
+  belum_dihubungi: 'Belum Dihubungi',
+  sudah_dihubungi: 'Sudah Dihubungi',
+  tertarik: 'Tertarik',
+  negosiasi: 'Negosiasi',
+  deal: 'Deal',
+  tidak_tertarik: 'Tidak Tertarik'
+}
+const PRIORITY_LABELS = { high: 'Tinggi', medium: 'Sedang', low: 'Rendah' }
+const CATEGORY_LABELS = {
+  sekolah: 'Sekolah',
+  perusahaan: 'Perusahaan',
+  komunitas: 'Komunitas',
+  instansi: 'Instansi',
+  lainnya: 'Lainnya'
+}
+
+const fmtExportDate = (d) => {
+  if (!d) return '-'
+  return String(d).split('T')[0].split('-').reverse().join('/')
+}
+
+const EXPORT_HEADERS = [
+  'No', 'Nama Instansi', 'Kategori', 'Jenis', 'Alamat', 'Kecamatan',
+  'Telepon', 'WhatsApp', 'Email', 'PIC', 'Jabatan',
+  'Estimasi Pax', 'Paket', 'Sudah DP', 'Nominal DP', 'Status', 'Prioritas',
+  'Tgl Follow-up', 'Check-in', 'Check-out', 'Terakhir Dihubungi',
+  'Google Maps', 'Facebook', 'Instagram', 'TikTok',
+  'Catatan', 'Dibuat Oleh', 'Tanggal Dibuat'
+]
+
+const EXPORT_COL_WIDTHS = [
+  { wch: 5 }, { wch: 26 }, { wch: 12 }, { wch: 12 }, { wch: 30 }, { wch: 14 },
+  { wch: 14 }, { wch: 14 }, { wch: 22 }, { wch: 18 }, { wch: 14 },
+  { wch: 10 }, { wch: 18 }, { wch: 10 }, { wch: 14 }, { wch: 16 }, { wch: 10 },
+  { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 14 },
+  { wch: 24 }, { wch: 20 }, { wch: 20 }, { wch: 20 },
+  { wch: 30 }, { wch: 16 }, { wch: 12 }
+]
 
 export function useCRM() {
   const loading = ref(true)
   const saving = ref(false)
+  const exporting = ref(false)
   const leads = ref([])
   const stats = ref(null)
   const followUps = ref({ overdue: [], today: [], thisWeek: [] })
@@ -56,6 +98,8 @@ export function useCRM() {
     nextFollowUpDate: '',
     plannedCheckInDate: '',
     plannedCheckOutDate: '',
+    dpPaid: false,
+    dpAmount: '',
     notes: ''
   }
   const form = ref({ ...initialForm })
@@ -102,6 +146,93 @@ export function useCRM() {
     }
   }
 
+  const exportExcel = async () => {
+    exporting.value = true
+    try {
+      const res = await leadService.getAll({
+        status: statusFilter.value !== 'all' ? statusFilter.value : undefined,
+        category: categoryFilter.value !== 'all' ? categoryFilter.value : undefined,
+        priority: priorityFilter.value !== 'all' ? priorityFilter.value : undefined,
+        search: search.value || undefined,
+        limit: 100000
+      })
+      const all = res.data || []
+
+      const filterParts = [
+        `Status: ${statusFilter.value === 'all' ? 'Semua' : STATUS_LABELS[statusFilter.value] || statusFilter.value}`,
+        `Kategori: ${categoryFilter.value === 'all' ? 'Semua' : CATEGORY_LABELS[categoryFilter.value] || categoryFilter.value}`,
+        `Prioritas: ${priorityFilter.value === 'all' ? 'Semua' : PRIORITY_LABELS[priorityFilter.value] || priorityFilter.value}`
+      ]
+      if (search.value) filterParts.push(`Pencarian: "${search.value}"`)
+
+      const printedAt = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
+      const rows = [
+        ['DATA LEADS — CRM MARKETING SPEC CAMP'],
+        [filterParts.join('   |   ')],
+        [`Dicetak: ${printedAt}   |   Jumlah Data: ${all.length} lead`],
+        [],
+        [...EXPORT_HEADERS]
+      ]
+
+      all.forEach((lead, i) => {
+        rows.push([
+          i + 1,
+          lead.name || '-',
+          CATEGORY_LABELS[lead.category] || lead.category || '-',
+          lead.type || '-',
+          lead.address || '-',
+          lead.district || '-',
+          lead.phone || '-',
+          lead.whatsapp || '-',
+          lead.email || '-',
+          lead.contactPerson || '-',
+          lead.contactRole || '-',
+          lead.estimatedPax ?? '-',
+          lead.interestedPackage || '-',
+          lead.dpPaid ? 'Ya' : 'Tidak',
+          lead.dpPaid && lead.dpAmount ? Number(lead.dpAmount) : '-',
+          STATUS_LABELS[lead.status] || lead.status || '-',
+          PRIORITY_LABELS[lead.priority] || lead.priority || '-',
+          fmtExportDate(lead.nextFollowUpDate),
+          fmtExportDate(lead.plannedCheckInDate),
+          fmtExportDate(lead.plannedCheckOutDate),
+          fmtExportDate(lead.lastContactedAt),
+          lead.googleMapsUrl || '-',
+          lead.facebookUrl || '-',
+          lead.instagramUrl || '-',
+          lead.tiktokUrl || '-',
+          lead.notes || '-',
+          lead.creator?.name || '-',
+          fmtExportDate(lead.createdAt)
+        ])
+      })
+
+      const colCount = EXPORT_HEADERS.length
+      const ws = XLSX.utils.aoa_to_sheet(rows)
+      ws['!merges'] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: colCount - 1 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: colCount - 1 } },
+        { s: { r: 2, c: 0 }, e: { r: 2, c: colCount - 1 } }
+      ]
+      ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 4, c: 0 }, e: { r: 4, c: colCount - 1 } }) }
+      ws['!cols'] = EXPORT_COL_WIDTHS
+
+      const wb = XLSX.utils.book_new()
+      XLSX.utils.book_append_sheet(wb, ws, 'Leads')
+
+      const nameParts = ['leads']
+      if (statusFilter.value !== 'all') nameParts.push(statusFilter.value)
+      if (categoryFilter.value !== 'all') nameParts.push(categoryFilter.value)
+      if (priorityFilter.value !== 'all') nameParts.push(priorityFilter.value)
+      nameParts.push(new Date().toISOString().split('T')[0])
+      XLSX.writeFile(wb, `${nameParts.join('-')}.xlsx`)
+    } catch (err) {
+      console.error('Gagal export Excel:', err)
+    } finally {
+      exporting.value = false
+    }
+  }
+
   const openModal = (lead = null) => {
     formError.value = ''
     if (lead) {
@@ -128,6 +259,8 @@ export function useCRM() {
         nextFollowUpDate: lead.nextFollowUpDate ? new Date(lead.nextFollowUpDate).toISOString().split('T')[0] : '',
         plannedCheckInDate: lead.plannedCheckInDate ? new Date(lead.plannedCheckInDate).toISOString().split('T')[0] : '',
         plannedCheckOutDate: lead.plannedCheckOutDate ? new Date(lead.plannedCheckOutDate).toISOString().split('T')[0] : '',
+        dpPaid: !!lead.dpPaid,
+        dpAmount: lead.dpAmount != null && lead.dpAmount !== '' ? Number(lead.dpAmount) : '',
         notes: lead.notes || ''
       }
     } else {
@@ -150,6 +283,8 @@ export function useCRM() {
       const payload = {
         ...form.value,
         estimatedPax: form.value.estimatedPax ? Number(form.value.estimatedPax) : null,
+        dpPaid: !!form.value.dpPaid,
+        dpAmount: form.value.dpPaid && form.value.dpAmount ? Number(form.value.dpAmount) : null,
         nextFollowUpDate: form.value.nextFollowUpDate || null,
         plannedCheckInDate: form.value.plannedCheckInDate || null,
         plannedCheckOutDate: form.value.plannedCheckOutDate || null
@@ -246,6 +381,7 @@ export function useCRM() {
   return {
     loading,
     saving,
+    exporting,
     leads,
     stats,
     followUps,
@@ -271,6 +407,7 @@ export function useCRM() {
     fetchLeads,
     fetchStats,
     fetchFollowUps,
+    exportExcel,
     openModal,
     closeModal,
     saveLead,

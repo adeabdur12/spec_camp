@@ -619,12 +619,6 @@ const verifyOtp = async () => {
   }
 }
 
-const whatsappUrl = computed(() => {
-  if (!bookingCode.value) return '#'
-  const msg = `Halo Spec Camp, saya已有 pesan dengan:\nKode Booking: #${bookingCode.value}\nNama: ${form.value.customerName}\nPaket: ${selectedPackage.value?.name}\nTotal: Rp ${pkgTotal.value.toLocaleString('id-ID')}\n\nMohon konfirmasi.`
-  return `https://wa.me/628119899868?text=${encodeURIComponent(msg)}`
-})
-
 const fetchPackages = async () => {
   loading.value = true
   try {

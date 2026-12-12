@@ -8,6 +8,12 @@
           <p class="text-xs md:text-sm text-on-surface-variant font-medium">Kelola data target pemasaran, follow-up, dan prospek pelanggan.</p>
         </div>
         <div class="flex gap-2">
+          <button @click="exportExcel" :disabled="exporting || loading"
+                  class="bg-surface-container-high text-on-surface px-3 sm:px-4 py-2.5 rounded-xl font-semibold flex items-center gap-2 transition-all hover:opacity-90 active:scale-95 text-xs sm:text-sm disabled:opacity-50">
+            <span class="material-symbols-outlined text-lg" :class="{ 'animate-spin': exporting }">{{ exporting ? 'progress_activity' : 'download' }}</span>
+            <span class="hidden sm:inline">{{ exporting ? 'Mengekspor...' : 'Export Excel' }}</span>
+            <span class="sm:hidden">Export</span>
+          </button>
           <button @click="showImportModal = true"
                   class="bg-secondary text-on-secondary px-3 sm:px-4 py-2.5 rounded-xl font-semibold flex items-center gap-2 transition-all hover:opacity-90 active:scale-95 text-xs sm:text-sm">
             <span class="material-symbols-outlined text-lg">upload_file</span>
@@ -183,6 +189,7 @@ import { computed } from 'vue'
 const {
   loading,
   saving,
+  exporting,
   leads,
   stats,
   followUps,
@@ -208,6 +215,7 @@ const {
   fetchLeads,
   fetchStats,
   fetchFollowUps,
+  exportExcel,
   openModal,
   closeModal,
   saveLead,

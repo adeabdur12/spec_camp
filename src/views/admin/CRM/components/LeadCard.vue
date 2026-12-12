@@ -33,6 +33,10 @@
           <span class="material-symbols-outlined text-sm">group</span>
           <span>Est. {{ lead.estimatedPax }} pax</span>
         </div>
+        <div v-if="lead.dpPaid" class="flex items-center gap-1.5 text-xs text-primary font-semibold">
+          <span class="material-symbols-outlined text-sm">account_balance_wallet</span>
+          <span>DP{{ lead.dpAmount ? ` Rp ${Number(lead.dpAmount).toLocaleString('id-ID')}` : '' }}</span>
+        </div>
         <div v-if="plannedRange" class="flex items-start gap-1.5 text-xs text-on-surface-variant">
           <span class="material-symbols-outlined text-sm">event_available</span>
           <span class="truncate">Rencana: {{ plannedRange }}</span>
